@@ -77,7 +77,6 @@ async def setup(client):
         points = json.loads(open("assets/points.json", "r").read())
         points["points"][user] = points.get("points").get(user, 0) + point
         open("assets/points.json", "w").write(json.dumps(points))
-        client.db.set(points)
         return points["points"][user]
 
     def getpoints(user):
@@ -97,7 +96,6 @@ async def setup(client):
         if bio:
             points["profile"][user][2] = bio
         open("assets/points.json", "w").write(json.dumps(points))
-        client.db.set(points)
 
     def getprofile(user):
         user = str(user)
@@ -123,7 +121,6 @@ async def setup(client):
         points["private"][user] = not points["private"].get(user, False)
 
         open("assets/points.json", "w").write(json.dumps(points))
-        client.db.set(points)
 
     def getvisibility(user: int):
         user = str(user)
@@ -193,7 +190,6 @@ async def setup(client):
             raw = json.loads(open("assets/points.json", "r").read())
             raw['achiev'][self.id] = binary
             open("assets/points.json", "w").write(json.dumps(raw))
-            client.db.set(raw)
 
             return self.desc[index]
 

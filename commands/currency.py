@@ -58,6 +58,7 @@ class Currency(commands.Cog):
         :type global_: bool
         """
 
+        max_people = 3 if max_people is None else max(1, max_people)
         standingEmojis = {
             1: ":first_place: ",
             2: ":second_place: ",
@@ -76,14 +77,15 @@ class Currency(commands.Cog):
                                   max_size=1024 - 10 - len(embed.title),
                                   linesep="\n")
 
-        points = {x: y for x, y in sorted(get_points(ctx, global_, True).items(), key=lambda x: x[1], reverse=True)}
+        scores = get_points(ctx, global_, True)
+        ranking = sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
-        for index, (id, points) in enumerate(points.items()):
-            if index > max_people - 1:
-                break
-            if str(ctx.author.id) == str(id):
+        for index, (id, _) in enumerate(ranking):
+            if str(ctx.author.id) == id:
                 body.suffix = f"\n**What place am I?**\nYou occupy place #{index + 1}"
+                break
 
+        for index, (id, score) in enumerate(ranking[:max_people]):
             if ctx.bot.getvisibility(id):
                 name = "`A Private User`"
             elif not global_:
@@ -93,7 +95,10 @@ class Currency(commands.Cog):
 
             emoji = standingEmojis.get(index + 1, ":medal:")
             body.add_line(emoji + " **" + str(name) + "** (" +
-                          str(points) + "pt)")
+                          str(score) + "pt)")
+
+        if not ranking:
+            body.add_line("Nobody has earned any points here yet!")
 
         view = Menu(ctx, self)
 

@@ -22,20 +22,17 @@ For any questions, please contant DevNotHackerCorporations by their email at <de
 """
 
 import discord
-from discord import app_commands
-from discord.ext import commands, tasks
+from discord.ext import commands
 from discord.ext.commands import MissingRequiredArgument, DisabledCommand, MemberNotFound, GuildNotFound, \
     UserNotFound, BadUnionArgument, ExtensionAlreadyLoaded, ExtensionNotLoaded, BadArgument, CommandNotFound, NotOwner, \
     NoPrivateMessage
 
-import asyncio
 from datetime import datetime
-from flask import Flask, send_file
 import json
 import logging
 import os
 import traceback
-import pyrebase
+from dotenv import load_dotenv
 
 
 alertdev_err = [
@@ -44,48 +41,39 @@ alertdev_err = [
     BadArgument, NotOwner, str, NoPrivateMessage
 ]
 
-log = logging.getLogger('werkzeug')
-log.setLevel(logging.ERROR)
-
 logging.getLogger("discord.ui.modal").setLevel(logging.CRITICAL)
 logging.getLogger("discord.ui.view").setLevel(logging.CRITICAL)
 
 if __name__ == "__main__":
-    os.chdir("/opt/app/scibowlbot")
+    print("Starting scibowlbot...")
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+load_dotenv()
+
+# create storage if no exist
+POINTS_FILE = "assets/points.json"
+if not os.path.exists(POINTS_FILE) or os.path.getsize(POINTS_FILE) == 0:
+    with open(POINTS_FILE, "w") as points_file:
+        json.dump({"points": {}, "profile": {}, "achiev": {}, "private": {}}, points_file)
 
 
 class Sbb(commands.Bot):
     def __init__(self):
         self.suggestionLog = None
         self.devs = None
-        self.auth_id = None
         intents = discord.Intents.default()
         intents.members = True
+        intents.message_content = True
 
         #intents.message_content = True  # FOR DEBUG ONLY
 
         super().__init__(
             command_prefix=commands.when_mentioned_or("."),
             description="The best way to do science on discord!",
-            owner_ids=[728297793646624819, 712426753238237274],
+            owner_ids=[809810617216925698],
             case_insensitive=True,
             intents=intents,
         )
-
-        config = {
-            "apiKey": os.environ['API_KEY'],
-            "authDomain": "https://scibowlbot-6226d.firebaseapp.com",
-            "projectId": "scibowlbot-6226d",
-            "storageBucket": "https://scibowlbot-6226d.appspot.com",
-            "messagingSenderId": "845301907304",
-            "databaseURL":
-            "https://scibowlbot-6226d-default-rtdb.firebaseio.com/",
-            "appId": "1:845301907304:web:542d9a100ffac52576a0dd",
-            "measurementId": "G-17XY9EN63J"
-        }
-        self.firebase = pyrebase.initialize_app(config)
-        self.db = self.firebase.database()
-        asyncio.run(self.update_data_from_firebase())
 
     async def setup_hook(self):
         await self.load_extension('jishaku')
@@ -100,6 +88,9 @@ class Sbb(commands.Bot):
 
         await self.load_extension('utils.func')
 
+        synced = await self.tree.sync()
+        print(f'Registered {len(synced)} slash commands')
+
     async def on_ready(self):
         print('Logged in as {0.user} in {1} servers at {2} (UTC)'.format(
             self, len(self.guilds),
@@ -110,9 +101,9 @@ class Sbb(commands.Bot):
                                          type=discord.ActivityType.listening,
                                          start=datetime(2021, 12, 2, 16)))
         global dev
-        dev = self.get_user(728297793646624819)
+        dev = self.get_user(809810617216925698)
         self.devs = [dev]
-        self.suggestionLog = self.get_channel(1016869552707084378)
+        self.suggestionLog = dev # DM instead of guild channel
 
     async def on_message(self, message):
         if message.author == client.user:
@@ -180,49 +171,9 @@ class Sbb(commands.Bot):
                 await dev.send("".join(traceback.format_exception(type(err), err, err.__traceback__)), embed=embed)
         return
 
-    @tasks.loop(minutes=5.0)
-    async def update_data_from_firebase(self):
-        open("assets/points.json", "w").write(json.dumps(self.db.get().val()))
-
-    @tasks.loop(minutes=60.0)
-    async def regenerate_token(self):
-        auth = self.firebase.auth()
-        user = auth.sign_in_with_email_and_password(
-            "devnothackercorporations@gmail.com", os.getenv("email_psw"))
-        self.auth_id = user['idToken']
-
-
-app = Flask("app")
-
-from threading import Thread
-
-
-@app.route("/")
-def home():
-    return open("index.html", "r").read()
-
-
-@app.route("/edit")
-def edit():
-    return open("website/edit.html").read()
-
-
-@app.route("/api")
-def api():
-    return open("assets/points.json", "r").read(), 200, {
-        'Content-Type': 'text/json; charset=utf-8'
-    }
-
-
-@app.route("/<path:path>")
-def path(path):
-    extention = path.split(".")[-1]
-    if extention == "png":
-        return send_file(path, mimetype="image/png")
-    if extention == "txt":
-        extention = "plain"
-    return open(path, "r").read(), 200, {"Content-Type": 'text/' + extention + '; charset=utf-8'}
 
 client = Sbb()
-Thread(target=lambda: app.run(host='0.0.0.0', port=8080)).start()
-client.run(os.getenv('TOKEN'))
+token = os.getenv('TOKEN')
+if not token:
+    raise SystemExit("No TOKEN found")
+client.run(token)

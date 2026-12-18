@@ -1,6 +1,5 @@
 discord
-flask
-pyrebase
+python-dotenv
 jishaku
 readtime
 docstring_parser
