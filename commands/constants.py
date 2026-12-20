@@ -23,6 +23,25 @@ For any questions, please contant DevNotHackerCorporations by their email at <de
 import discord
 import json
 import os
+import tempfile
+
+def load_points():
+    with open("assets/points.json", "r") as f:
+        return json.load(f)
+
+
+def save_points(data): # No corrupt pls
+    folder = os.path.dirname(os.path.abspath("assets/points.json"))
+    fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, "assets/points.json")
+    except BaseException:
+        os.remove(tmp)
+        raise
 
 
 async def setup(client):
@@ -74,19 +93,19 @@ async def setup(client):
 
     def changepoints(user, point):
         user = str(user)
-        points = json.loads(open("assets/points.json", "r").read())
+        points = load_points()
         points["points"][user] = points.get("points").get(user, 0) + point
-        open("assets/points.json", "w").write(json.dumps(points))
+        save_points(points)
         return points["points"][user]
 
     def getpoints(user):
         user = str(user)
-        points = json.loads(open("assets/points.json", "r").read())
+        points = load_points()
         return points.get("points").get(user, 0)
 
     def changeprofile(user, good=None, bad=None, bio=None):
         user = str(user)
-        points = json.loads(open("assets/points.json", "r").read())
+        points = load_points()
         if not points["profile"].get(user):
             points["profile"][user] = [[], [], ""]
         if good:
@@ -95,11 +114,11 @@ async def setup(client):
             points["profile"][user][1] = bad
         if bio:
             points["profile"][user][2] = bio
-        open("assets/points.json", "w").write(json.dumps(points))
+        save_points(points)
 
     def getprofile(user):
         user = str(user)
-        points = json.loads(open("assets/points.json", "r").read())
+        points = load_points()
         return points.get("profile").get(user, [[], [], ""])
 
     def t_string(seconds: int) -> str:
@@ -115,16 +134,16 @@ async def setup(client):
 
     def changevisibility(user: int):
         user = str(user)
-        points = json.loads(open("assets/points.json", "r").read())
+        points = load_points()
         if not points.get("private"):
             points["private"] = {}
         points["private"][user] = not points["private"].get(user, False)
 
-        open("assets/points.json", "w").write(json.dumps(points))
+        save_points(points)
 
     def getvisibility(user: int):
         user = str(user)
-        points = json.loads(open("assets/points.json", "r").read())
+        points = load_points()
         if not points.get("private"):
             return False
         return bool(points["private"].get(user))
@@ -165,8 +184,7 @@ async def setup(client):
             ]
             self.id = str(id)
 
-            raw = json.loads(open("assets/points.json",
-                                  "r").read())['achiev'].get(self.id, 0)
+            raw = load_points()['achiev'].get(self.id, 0)
             self.progress = list(
                 map(lambda x: bool(int(x)), list(bin(raw)[2:])))
 
@@ -187,9 +205,9 @@ async def setup(client):
                 "".join([str(int(achiev['earned'])) for achiev in self.desc]),
                 2)
 
-            raw = json.loads(open("assets/points.json", "r").read())
+            raw = load_points()
             raw['achiev'][self.id] = binary
-            open("assets/points.json", "w").write(json.dumps(raw))
+            save_points(raw)
 
             return self.desc[index]
 
